@@ -1,0 +1,1492 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JSONPath 在线求值工具</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --panel: #ffffff;
+    --border: #e5e7eb;
+    --border-strong: #d1d5db;
+    --text: #1f2328;
+    --text-muted: #6b7280;
+    --text-faint: #9ca3af;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --accent-soft: #eff6ff;
+    --danger: #dc2626;
+    --danger-soft: #fef2f2;
+    --success: #16a34a;
+    --success-soft: #f0fdf4;
+    --shadow: 0 1px 3px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.04);
+    --radius: 10px;
+    --indent: 20px;
+    --guide: #eceef1;
+
+    /* JSON 语法配色 */
+    --c-key: #0a7a4f;
+    --c-string: #0a7a4f;
+    --c-number: #1d6feb;
+    --c-boolean: #b5530a;
+    --c-null: #9ca3af;
+    --c-punct: #9ca3af;
+    --c-index: #7c3aed;
+  }
+  html.dark {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --border: #30363d;
+    --border-strong: #484f58;
+    --text: #e6edf3;
+    --text-muted: #9198a1;
+    --text-faint: #6e7681;
+    --accent: #58a6ff;
+    --accent-hover: #79b8ff;
+    --accent-soft: #1a2332;
+    --danger: #f87171;
+    --danger-soft: #2a1a1c;
+    --success: #4ade80;
+    --success-soft: #132818;
+    --shadow: 0 1px 3px rgba(0,0,0,.4);
+
+    --c-key: #7ee787;
+    --c-string: #7ee787;
+    --c-number: #79c0ff;
+    --c-boolean: #ffa657;
+    --c-null: #8b949e;
+    --c-punct: #8b949e;
+    --c-index: #d2a8ff;
+    --guide: #21262d;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+                 "Hiragino Sans GB", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ---------- Header ---------- */
+  header {
+    display: flex; align-items: center; gap: 12px;
+    padding: 14px 20px; background: var(--panel);
+    border-bottom: 1px solid var(--border); flex-shrink: 0;
+  }
+  .logo { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 650; }
+  .logo .mark {
+    width: 30px; height: 30px; border-radius: 8px;
+    display: grid; place-items: center;
+    background: linear-gradient(135deg, #2563eb, #7c3aed);
+    color: #fff; font-size: 14px; font-weight: 700; line-height: 1;
+  }
+  .logo .sub { font-size: 12px; color: var(--text-muted); font-weight: 400; }
+  .spacer { flex: 1; }
+
+  .icon-btn {
+    width: 36px; height: 36px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--panel);
+    color: var(--text-muted); cursor: pointer;
+    display: grid; place-items: center; transition: all .15s;
+  }
+  .icon-btn:hover { color: var(--text); border-color: var(--border-strong); background: var(--bg); }
+  .icon-btn svg { width: 18px; height: 18px; }
+  header .icon-btn { border: none; background: transparent; }
+  header .icon-btn:hover { background: var(--bg); border-color: transparent; }
+
+  /* ---------- Expression bar ---------- */
+  .expr-bar {
+    display: flex; align-items: center; gap: 10px;
+    padding: 14px 20px; background: var(--panel);
+    border-bottom: 1px solid var(--border); flex-shrink: 0;
+  }
+  .expr-wrap {
+    flex: 1; display: flex; align-items: center;
+    background: var(--bg);
+    border: 1px solid var(--border); border-radius: 10px;
+    padding: 0 4px; transition: border-color .15s;
+  }
+  .expr-wrap:focus-within { border-color: var(--accent); background: var(--panel); }
+  .expr-prefix {
+    padding: 0 8px 0 12px; font-family: "SF Mono", "JetBrains Mono", "Fira Code", Menlo, Consolas, monospace;
+    font-size: 18px; color: var(--accent); font-weight: 700; user-select: none;
+  }
+  #exprInput {
+    flex: 1; border: none; background: transparent; outline: none;
+    padding: 12px 12px 12px 0;
+    font-family: "SF Mono", "JetBrains Mono", "Fira Code", Menlo, Consolas, monospace;
+    font-size: 17px; color: var(--text);
+  }
+  #exprInput::placeholder { color: var(--text-faint); }
+
+  /* ---------- Toolbar ---------- */
+  .toolbar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    padding: 10px 20px; background: var(--panel);
+    border-bottom: 1px solid var(--border); flex-shrink: 0;
+  }
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    height: 34px; padding: 0 12px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--panel); color: var(--text);
+    font-size: 13px; cursor: pointer; transition: all .15s; white-space: nowrap;
+  }
+  .btn:hover:not(:disabled) { border-color: var(--border-strong); background: var(--bg); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn svg { width: 15px; height: 15px; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+  .btn.ghost { border-color: transparent; color: var(--text-muted); }
+  .btn.ghost:hover { background: var(--bg); color: var(--text); }
+
+  /* ---------- Workspace ---------- */
+  .workspace { flex: 1; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  .split {
+    flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 16px;
+    padding: 16px 20px; min-height: 0; overflow: hidden;
+  }
+  .panel {
+    display: flex; flex-direction: column;
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden;
+  }
+  .panel-head {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 14px; border-bottom: 1px solid var(--border);
+    background: var(--bg); font-size: 13px; color: var(--text-muted); flex-shrink: 0;
+  }
+  .panel-head .title { font-weight: 600; color: var(--text); }
+  .panel-head .spacer { flex: 1; }
+  .panel-actions { display: flex; align-items: center; gap: 6px; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 2px 8px; border-radius: 10px; font-size: 12px;
+    background: var(--accent-soft); color: var(--accent); font-weight: 600;
+  }
+  .badge.zero { background: var(--bg); color: var(--text-faint); }
+  .panel textarea {
+    flex: 1; width: 100%; border: none; outline: none; resize: none;
+    padding: 14px; font-family: "SF Mono", "JetBrains Mono", "Fira Code", Menlo, Consolas, monospace;
+    font-size: 13px; line-height: 1.7; background: var(--panel); color: var(--text);
+    tab-size: 2;
+  }
+  .panel-foot {
+    padding: 8px 14px; border-top: 1px solid var(--border);
+    background: var(--bg); font-size: 12px; color: var(--text-muted); flex-shrink: 0;
+  }
+
+  /* ---------- Result panel ---------- */
+  .result-body {
+    flex: 1; overflow: auto; padding: 14px;
+    font-family: "SF Mono", "JetBrains Mono", "Fira Code", Menlo, Consolas, monospace;
+    font-size: 13px; line-height: 1.85;
+  }
+  .empty-state {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    height: 100%; text-align: center; color: var(--text-muted); gap: 10px;
+  }
+  .empty-state svg { width: 48px; height: 48px; color: var(--text-faint); }
+  .empty-state h3 { margin: 0; font-size: 15px; color: var(--text); font-weight: 600; }
+  .empty-state p { margin: 0; font-size: 13px; line-height: 1.7; max-width: 320px; }
+
+  .result-card {
+    border: 1px solid var(--border); border-radius: 8px; margin-bottom: 12px; overflow: hidden;
+  }
+  .result-card:last-child { margin-bottom: 0; }
+  .result-path {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 12px; background: var(--bg); border-bottom: 1px solid var(--border);
+    font-size: 12px; color: var(--text-muted);
+  }
+  .result-path code {
+    font-family: inherit; color: var(--accent); background: var(--accent-soft);
+    padding: 2px 6px; border-radius: 5px; cursor: pointer;
+  }
+  .result-path code:hover { background: var(--border); }
+  .result-tree {
+    padding: 10px 12px; overflow-x: auto;
+  }
+
+  /* ---------- Tree nodes ---------- */
+  .node { position: relative; }
+  .row {
+    display: flex; align-items: baseline; padding: 0 6px;
+    border-radius: 5px; position: relative;
+  }
+  .row:hover { background: var(--bg); }
+  .row.has-toggle { cursor: pointer; }
+
+  .children { padding-left: var(--indent); border-left: 1px solid var(--guide); margin-left: 6px; }
+  .node:not(.open) > .children { display: none; }
+  .node.open > .row > .toggle { transform: rotate(90deg); }
+  .node.open > .row > .preview { display: none; }
+  .node.open > .row > .close-inline { display: none; }
+  .node:not(.open) > .row > .close-inline { display: inline; }
+
+  .close-row { margin-left: calc(-1 * var(--indent) - 6px); }
+
+  .toggle {
+    display: inline-grid; place-items: center;
+    width: 14px; height: 14px; flex-shrink: 0; margin-right: 4px;
+    color: var(--text-faint); transition: transform .12s; user-select: none;
+  }
+  .toggle svg { width: 10px; height: 10px; }
+  .toggle.empty { visibility: hidden; }
+
+  .key { color: var(--c-key); cursor: pointer; }
+  .index { color: var(--c-index); cursor: pointer; }
+  .colon { color: var(--c-punct); margin: 0 6px 0 1px; }
+  .val { color: var(--text); cursor: pointer; }
+  .val.string { color: var(--c-string); }
+  .val.number { color: var(--c-number); }
+  .val.boolean { color: var(--c-boolean); }
+  .val.null { color: var(--c-null); font-style: italic; }
+  .punct { color: var(--c-punct); }
+  .preview { color: var(--text-faint); font-style: italic; margin: 0 2px; }
+  .count-badge {
+    color: var(--text-faint); background: var(--bg);
+    border: 1px solid var(--border); border-radius: 10px;
+    padding: 0 7px; font-size: 11px; line-height: 17px; margin-left: 6px;
+  }
+
+  .copy-btn {
+    margin-left: auto; opacity: 0;
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 2px 7px; border-radius: 5px;
+    border: 1px solid var(--border); background: var(--panel);
+    color: var(--text-muted); font-size: 11px; cursor: pointer;
+    flex-shrink: 0; transition: opacity .12s, background .12s, color .12s;
+    font-family: -apple-system, sans-serif;
+  }
+  .row:hover .copy-btn { opacity: 1; }
+  .copy-btn:hover { color: var(--accent); border-color: var(--accent); }
+  .copy-btn svg { width: 11px; height: 11px; }
+  .copy-btn.copied { color: var(--c-key); border-color: var(--c-key); opacity: 1; }
+
+  /* ---------- Error ---------- */
+  .error-box {
+    background: var(--danger-soft); border: 1px solid var(--danger);
+    border-radius: var(--radius); padding: 16px 18px; margin: 0;
+  }
+  .error-box h3 { margin: 0 0 8px; color: var(--danger); font-size: 14px; display: flex; align-items: center; gap: 8px; }
+  .error-box .msg { font-family: monospace; font-size: 13px; color: var(--text); white-space: pre-wrap; word-break: break-word; }
+  .error-box textarea {
+    width: 100%; min-height: 160px; margin-top: 12px;
+    border: 1px solid var(--border); border-radius: 8px;
+    background: var(--panel); color: var(--text);
+    padding: 12px; font-family: monospace; font-size: 13px; resize: vertical;
+  }
+  .error-box textarea:focus { outline: none; border-color: var(--accent); }
+
+  /* ---------- Cheat sheet ---------- */
+  .cheat-sheet {
+    flex-shrink: 0; margin: 0 20px 16px;
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden;
+  }
+  .cheat-head {
+    display: flex; align-items: center; gap: 8px;
+    padding: 10px 14px; cursor: pointer; user-select: none;
+    background: var(--bg); font-size: 13px; font-weight: 600; color: var(--text);
+  }
+  .cheat-head:hover { background: var(--border); }
+  .cheat-head .arrow { transition: transform .15s; color: var(--text-muted); }
+  .cheat-sheet.open .cheat-head .arrow { transform: rotate(180deg); }
+  .cheat-body {
+    display: none; padding: 10px 14px 14px; border-top: 1px solid var(--border);
+  }
+  .cheat-sheet.open .cheat-body { display: block; }
+  .cheat-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px;
+  }
+  .cheat-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 10px; border-radius: 6px; cursor: pointer;
+    background: var(--bg); border: 1px solid transparent;
+    font-family: "SF Mono", "JetBrains Mono", "Fira Code", Menlo, Consolas, monospace;
+    font-size: 12.5px; color: var(--text);
+  }
+  .cheat-item:hover { border-color: var(--accent); background: var(--accent-soft); }
+  .cheat-item code { color: var(--accent); font-weight: 600; }
+  .cheat-item .desc { color: var(--text-muted); font-size: 12px; font-family: -apple-system, sans-serif; }
+
+  /* ---------- Toast ---------- */
+  #toast {
+    position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%) translateY(20px);
+    background: var(--text); color: var(--panel);
+    padding: 9px 16px; border-radius: 8px; font-size: 13px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.2);
+    opacity: 0; pointer-events: none; transition: all .22s;
+    z-index: 200; display: flex; align-items: center; gap: 7px;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #toast svg { width: 15px; height: 15px; }
+
+  .hidden { display: none !important; }
+
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 6px; border: 2px solid var(--bg); }
+  ::-webkit-scrollbar-thumb:hover { background: var(--text-faint); }
+
+  @media (max-width: 900px) {
+    .split { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+    .cheat-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 640px) {
+    header { padding: 12px 14px; }
+    .expr-bar, .toolbar { padding: 10px 14px; }
+    .split { padding: 12px; gap: 12px; }
+    .cheat-sheet { margin: 0 12px 12px; }
+    .logo .sub { display: none; }
+    .btn { height: 32px; padding: 0 10px; font-size: 12.5px; }
+    :root { --indent: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="mark">$.</div>
+    <div>
+      JSONPath 在线求值工具
+      <div class="sub">实时查询 · 过滤器 · 结果树形展示 · 路径复制</div>
+    </div>
+  </div>
+  <div class="spacer"></div>
+  <a class="icon-btn" href="https://github.com/wangruofeng/jsonpath-tester" target="_blank" rel="noopener noreferrer" title="查看 GitHub 源码" aria-label="GitHub 源码仓库">
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.37.5 0 5.78 0 12.292c0 5.211 3.438 9.63 8.205 11.188.6.111.82-.254.82-.567 0-.28-.01-1.022-.015-2.005-3.338.711-4.042-1.582-4.042-1.582-.546-1.361-1.335-1.725-1.335-1.725-1.087-.731.084-.716.084-.716 1.205.082 1.838 1.215 1.838 1.215 1.07 1.803 2.809 1.282 3.495.981.108-.763.417-1.282.76-1.577-2.665-.295-5.466-1.309-5.466-5.827 0-1.287.465-2.339 1.235-3.164-.135-.297-.54-1.498.105-3.121 0 0 1.005-.316 3.3 1.209.96-.262 1.98-.392 3-.397 1.02.005 2.04.135 3 .397 2.28-1.525 3.285-1.209 3.285-1.209.645 1.623.24 2.824.12 3.121.765.825 1.23 1.877 1.23 3.164 0 4.53-2.805 5.527-5.475 5.817.42.354.81 1.077.81 2.182 0 1.578-.015 2.846-.015 3.229 0 .309.21.678.825.562C20.565 21.917 24 17.495 24 12.292 24 5.78 18.627.5 12 .5z"/></svg>
+  </a>
+  <button class="icon-btn" id="themeBtn" title="切换深浅色"></button>
+</header>
+
+<div class="expr-bar">
+  <div class="expr-wrap">
+    <span class="expr-prefix">$</span>
+    <input type="text" id="exprInput" placeholder="store.book[*].author" spellcheck="false" autocomplete="off">
+  </div>
+  <button class="btn" id="copyExprBtn" title="复制表达式">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+    复制表达式
+  </button>
+</div>
+
+<div class="toolbar">
+  <button class="btn primary" id="sampleBtn">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="15" y2="17"/></svg>
+    示例
+  </button>
+  <button class="btn" id="clearBtn">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+    清空
+  </button>
+</div>
+
+<div class="workspace">
+  <div class="split">
+    <div class="panel input-panel">
+      <div class="panel-head">
+        <span class="title">JSON 输入</span>
+        <div class="spacer"></div>
+        <span id="jsonStatus">等待输入…</span>
+      </div>
+      <textarea id="jsonInput" placeholder='在此粘贴或输入 JSON，例如 {&quot;store&quot;:{&quot;book&quot;:[{&quot;title&quot;:&quot;...&quot;}]}}' spellcheck="false"></textarea>
+    </div>
+    <div class="panel result-panel">
+      <div class="panel-head">
+        <span class="title">查询结果</span>
+        <span class="badge zero" id="matchBadge">0 项匹配</span>
+        <div class="spacer"></div>
+        <button class="btn" id="copyAllResultsBtn" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          复制全部结果
+        </button>
+      </div>
+      <div id="resultBody" class="result-body">
+        <div class="empty-state">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+          <h3>等待输入</h3>
+          <p>在左侧粘贴 JSON 数据，然后在上方输入 JSONPath 表达式，即可实时查看匹配结果。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="cheat-sheet" id="cheatSheet">
+    <div class="cheat-head" id="cheatHead">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+      表达式速查
+      <span class="spacer"></span>
+      <svg class="arrow" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+    </div>
+    <div class="cheat-body">
+      <div class="cheat-grid">
+        <div class="cheat-item" data-expr="$..author"><code>$..author</code><span class="spacer"></span><span class="desc">递归查找所有 author</span></div>
+        <div class="cheat-item" data-expr="$.store.book[*].author"><code>$.store.book[*].author</code><span class="spacer"></span><span class="desc">每本书的作者</span></div>
+        <div class="cheat-item" data-expr="$.store.book[*].price"><code>$.store.book[*].price</code><span class="spacer"></span><span class="desc">每本书的价格</span></div>
+        <div class="cheat-item" data-expr="$.store.book[0]"><code>$.store.book[0]</code><span class="spacer"></span><span class="desc">第一本书</span></div>
+        <div class="cheat-item" data-expr="$.store.book[-1]"><code>$.store.book[-1]</code><span class="spacer"></span><span class="desc">最后一本书</span></div>
+        <div class="cheat-item" data-expr="$.store.book[0:2]"><code>$.store.book[0:2]</code><span class="spacer"></span><span class="desc">前两本书</span></div>
+        <div class="cheat-item" data-expr="$.store.book[0,2]"><code>$.store.book[0,2]</code><span class="spacer"></span><span class="desc">第一和第三本书</span></div>
+        <div class="cheat-item" data-expr="$..book[?(@.price<10)]"><code>$..book[?(@.price&lt;10)]</code><span class="spacer"></span><span class="desc">价格小于 10 的书</span></div>
+        <div class="cheat-item" data-expr="$..book[?(@.isbn)]"><code>$..book[?(@.isbn)]</code><span class="spacer"></span><span class="desc">含 ISBN 的书</span></div>
+        <div class="cheat-item" data-expr="$..book[?(@.price>10 && @.category=='fiction')]"><code>$..book[?(@.price&gt;10 &amp;&amp; @.category=='fiction')]</code><span class="spacer"></span><span class="desc">fiction 且价格大于 10</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* =========================================================
+   JSONPath 在线求值工具
+   - 手写 JSONPath 解析器与求值器（实用语法子集）
+   - 左侧 JSON 输入，右侧结果树形展示
+   - 输入实时求值（防抖 200ms）
+   - 深浅色主题、路径复制、结果复制
+   ========================================================= */
+
+const $ = (s) => document.querySelector(s);
+const state = { data: null, rawText: '', matches: [] };
+
+/* =========================================================
+   第一部分：JSONPath 求值器
+   ========================================================= */
+
+class JsonPathError extends Error {
+  constructor(message, pos) {
+    super(message);
+    this.pos = pos;
+  }
+}
+
+/** 词法分析：把表达式拆成 token 流 */
+function tokenize(expr) {
+  const tokens = [];
+  let i = 0;
+  while (i < expr.length) {
+    const c = expr[i];
+    if (/\s/.test(c)) { i++; continue; }
+    if (c === '$') { tokens.push({ type: 'ROOT', value: '$', pos: i }); i++; continue; }
+    if (c === '.' && expr[i + 1] === '.') { tokens.push({ type: 'DOTDOT', value: '..', pos: i }); i += 2; continue; }
+    if (c === '.') { tokens.push({ type: 'DOT', value: '.', pos: i }); i++; continue; }
+    if (c === '[') { tokens.push({ type: 'LBRACKET', value: '[', pos: i }); i++; continue; }
+    if (c === ']') { tokens.push({ type: 'RBRACKET', value: ']', pos: i }); i++; continue; }
+    if (c === '(') { tokens.push({ type: 'LPAREN', value: '(', pos: i }); i++; continue; }
+    if (c === ')') { tokens.push({ type: 'RPAREN', value: ')', pos: i }); i++; continue; }
+    if (c === '*') { tokens.push({ type: 'WILDCARD', value: '*', pos: i }); i++; continue; }
+    if (c === '?') { tokens.push({ type: 'QUESTION', value: '?', pos: i }); i++; continue; }
+    if (c === '@') { tokens.push({ type: 'AT', value: '@', pos: i }); i++; continue; }
+    if (c === ',') { tokens.push({ type: 'COMMA', value: ',', pos: i }); i++; continue; }
+    if (c === ':') { tokens.push({ type: 'COLON', value: ':', pos: i }); i++; continue; }
+    if (c === '&' && expr[i + 1] === '&') { tokens.push({ type: 'AND', value: '&&', pos: i }); i += 2; continue; }
+    if (c === '|' && expr[i + 1] === '|') { tokens.push({ type: 'OR', value: '||', pos: i }); i += 2; continue; }
+    if (c === "'" || c === '"') {
+      const quote = c;
+      let j = i + 1, val = '';
+      while (j < expr.length && expr[j] !== quote) {
+        if (expr[j] === '\\') {
+          j++;
+          if (j >= expr.length) throw new JsonPathError('字符串未结束（转义字符后缺失）', j);
+          const ec = expr[j];
+          if (ec === 'n') val += '\n';
+          else if (ec === 't') val += '\t';
+          else if (ec === 'r') val += '\r';
+          else if (ec === '\\') val += '\\';
+          else if (ec === quote) val += quote;
+          else val += ec;
+        } else {
+          val += expr[j];
+        }
+        j++;
+      }
+      if (j >= expr.length) throw new JsonPathError('字符串未结束', i);
+      tokens.push({ type: 'STRING', value: val, pos: i });
+      i = j + 1;
+      continue;
+    }
+    if (/[0-9]/.test(c) || (c === '-' && /[0-9]/.test(expr[i + 1]))) {
+      let j = i;
+      if (expr[j] === '-') j++;
+      while (j < expr.length && /[0-9]/.test(expr[j])) j++;
+      if (expr[j] === '.' && /[0-9]/.test(expr[j + 1])) {
+        j++;
+        while (j < expr.length && /[0-9]/.test(expr[j])) j++;
+        tokens.push({ type: 'NUMBER', value: parseFloat(expr.slice(i, j)), pos: i });
+      } else {
+        tokens.push({ type: 'NUMBER', value: parseInt(expr.slice(i, j), 10), pos: i });
+      }
+      i = j;
+      continue;
+    }
+    if (/[a-zA-Z_$一-龥]/.test(c)) {
+      let j = i;
+      while (j < expr.length && /[a-zA-Z0-9_$一-龥]/.test(expr[j])) j++;
+      tokens.push({ type: 'IDENT', value: expr.slice(i, j), pos: i });
+      i = j;
+      continue;
+    }
+    if (c === '=' && expr[i + 1] === '=') { tokens.push({ type: 'OP', value: '==', pos: i }); i += 2; continue; }
+    if (c === '!' && expr[i + 1] === '=') { tokens.push({ type: 'OP', value: '!=', pos: i }); i += 2; continue; }
+    if (c === '>' && expr[i + 1] === '=') { tokens.push({ type: 'OP', value: '>=', pos: i }); i += 2; continue; }
+    if (c === '<' && expr[i + 1] === '=') { tokens.push({ type: 'OP', value: '<=', pos: i }); i += 2; continue; }
+    if (c === '>') { tokens.push({ type: 'OP', value: '>', pos: i }); i++; continue; }
+    if (c === '<') { tokens.push({ type: 'OP', value: '<', pos: i }); i++; continue; }
+    throw new JsonPathError('无法识别的字符：' + c, i);
+  }
+  return tokens;
+}
+
+/** 语法分析：把 token 流转成 AST */
+function parseJsonPath(expr) {
+  const tokens = tokenize(expr);
+  let pos = 0;
+
+  function peek() { return tokens[pos]; }
+  function eof() { return pos >= tokens.length; }
+  function eat(type) {
+    if (eof() || peek().type !== type) {
+      const t = peek();
+      throw new JsonPathError('预期 ' + type + '，实际：' + (t ? t.value : 'EOF'), t ? t.pos : expr.length);
+    }
+    return tokens[pos++];
+  }
+
+  function parsePath() {
+    eat('ROOT');
+    let node = { type: 'root' };
+    while (!eof()) {
+      node = parseSegment(node);
+    }
+    return node;
+  }
+
+  function parseSegment(prev) {
+    const t = peek();
+    if (t.type === 'DOT') {
+      pos++;
+      if (eof()) throw new JsonPathError('点号后缺少名称或通配符', t.pos + 1);
+      const next = peek();
+      if (next.type === 'WILDCARD') { pos++; return { type: 'wildcard', prev }; }
+      if (next.type === 'IDENT') { pos++; return { type: 'child', key: next.value, prev }; }
+      throw new JsonPathError('点号后应为名称或 *', next.pos);
+    }
+    if (t.type === 'DOTDOT') {
+      pos++;
+      if (eof()) throw new JsonPathError('递归下降后缺少名称', t.pos + 2);
+      const next = peek();
+      if (next.type === 'WILDCARD') { pos++; return { type: 'recursive_wildcard', prev }; }
+      if (next.type === 'IDENT') { pos++; return { type: 'recursive_descent', key: next.value, prev }; }
+      throw new JsonPathError('递归下降后应为名称或 *', next.pos);
+    }
+    if (t.type === 'LBRACKET') {
+      return parseBracket(prev);
+    }
+    throw new JsonPathError('意外的 token：' + t.value, t.pos);
+  }
+
+  function parseBracket(prev) {
+    const start = eat('LBRACKET');
+    const t = peek();
+    if (eof()) throw new JsonPathError('括号未闭合', start.pos);
+    if (t.type === 'LPAREN') {
+      throw new JsonPathError('暂不支持脚本表达式', t.pos);
+    }
+    if (t.type === 'WILDCARD') {
+      pos++;
+      eat('RBRACKET');
+      return { type: 'wildcard', prev };
+    }
+    if (t.type === 'QUESTION') {
+      pos++;
+      return parseFilter(prev, start.pos);
+    }
+    return parseBracketContents(prev, start.pos);
+  }
+
+  function parseBracketContents(prev, startPos) {
+    const selectors = [];
+    while (!eof() && peek().type !== 'RBRACKET') {
+      const t = peek();
+      let sel;
+      if (t.type === 'STRING') {
+        sel = { type: 'child', key: t.value };
+        pos++;
+      } else if (t.type === 'NUMBER') {
+        sel = parseNumberOrSlice();
+      } else if (t.type === 'COLON') {
+        sel = parseSliceOnly();
+      } else {
+        throw new JsonPathError('括号内应为索引、切片、键名或 *', t.pos);
+      }
+      selectors.push(sel);
+      if (!eof() && peek().type === 'COMMA') {
+        pos++;
+        continue;
+      }
+      break;
+    }
+    eat('RBRACKET');
+    if (selectors.length === 1) {
+      return { ...selectors[0], prev };
+    }
+    return { type: 'union', selectors, prev };
+  }
+
+  function parseSliceOnly() {
+    eat('COLON');
+    let end = null;
+    let step = null;
+    if (!eof() && peek().type === 'NUMBER') { end = eat('NUMBER').value; }
+    if (!eof() && peek().type === 'COLON') {
+      pos++;
+      if (!eof() && peek().type === 'NUMBER') { step = eat('NUMBER').value; }
+    }
+    return { type: 'slice', start: null, end, step };
+  }
+
+  function parseNumberOrSlice() {
+    const num = eat('NUMBER');
+    if (!eof() && peek().type === 'COLON') {
+      let start = num.value;
+      pos++; // 消费 ':'
+      let end = null;
+      let step = null;
+      if (!eof() && peek().type === 'NUMBER') { end = eat('NUMBER').value; }
+      if (!eof() && peek().type === 'COLON') {
+        pos++;
+        if (!eof() && peek().type === 'NUMBER') { step = eat('NUMBER').value; }
+      }
+      return { type: 'slice', start, end, step };
+    }
+    return { type: 'index', index: num.value };
+  }
+
+  function parseFilter(prev, startPos) {
+    eat('LPAREN');
+    const expr = parseFilterExpr();
+    eat('RPAREN');
+    eat('RBRACKET');
+    return { type: 'filter', expr, prev };
+  }
+
+  function parseFilterExpr() {
+    return parseOr();
+  }
+
+  function parseOr() {
+    let left = parseAnd();
+    while (!eof() && peek().type === 'OR') {
+      pos++;
+      const right = parseAnd();
+      left = { type: 'or', left, right };
+    }
+    return left;
+  }
+
+  function parseAnd() {
+    let left = parseComparison();
+    while (!eof() && peek().type === 'AND') {
+      pos++;
+      const right = parseComparison();
+      left = { type: 'and', left, right };
+    }
+    return left;
+  }
+
+  function parseComparison() {
+    const left = parseFilterOperand();
+    if (!eof() && peek().type === 'OP') {
+      const op = eat('OP').value;
+      const right = parseFilterOperand();
+      return { type: 'compare', left, op, right };
+    }
+    return { type: 'exists', path: left };
+  }
+
+  function parseFilterOperand() {
+    const t = peek();
+    if (eof()) throw new JsonPathError('过滤器表达式不完整', expr.length);
+    if (t.type === 'AT' || t.type === 'ROOT') {
+      pos++;
+      return parseFilterSubpath(t.type === 'AT' ? { type: 'current' } : { type: 'root' });
+    }
+    if (t.type === 'STRING') { pos++; return { type: 'literal', value: t.value }; }
+    if (t.type === 'NUMBER') { pos++; return { type: 'literal', value: t.value }; }
+    if (t.type === 'IDENT') {
+      const v = t.value.toLowerCase();
+      if (v === 'true' || v === 'false' || v === 'null') {
+        pos++;
+        return { type: 'literal', value: v === 'true' ? true : v === 'false' ? false : null };
+      }
+    }
+    throw new JsonPathError('过滤器中意外的 token：' + t.value, t.pos);
+  }
+
+  function parseFilterSubpath(root) {
+    while (!eof() && (peek().type === 'DOT' || peek().type === 'LBRACKET')) {
+      if (peek().type === 'DOT') {
+        pos++;
+        const next = eat('IDENT');
+        root = { type: 'child', key: next.value, prev: root };
+      } else {
+        eat('LBRACKET');
+        const t = peek();
+        if (t.type === 'STRING') {
+          const key = t.value; pos++;
+          root = { type: 'child', key, prev: root };
+        } else if (t.type === 'NUMBER') {
+          const idx = eat('NUMBER').value;
+          root = { type: 'index', index: idx, prev: root };
+        } else {
+          throw new JsonPathError('过滤器路径括号内仅支持键名或索引', t.pos);
+        }
+        eat('RBRACKET');
+      }
+    }
+    return root;
+  }
+
+  return parsePath();
+}
+
+/** 求值：给定 AST 与根数据，返回匹配项数组 { value, path } */
+function evaluateJsonPath(ast, data) {
+  return evalNode(ast, [{ value: data, path: [] }]);
+}
+
+function evalNode(node, input) {
+  switch (node.type) {
+    case 'root': return input;
+    case 'child':
+    case 'index':
+    case 'wildcard':
+    case 'slice':
+      return applySelector(node, evalNode(node.prev, input));
+    case 'union': {
+      const prevRes = evalNode(node.prev, input);
+      const res = [];
+      for (const sel of node.selectors) res.push(...applySelector(sel, prevRes));
+      return res;
+    }
+    case 'recursive_descent': {
+      const prevRes = evalNode(node.prev, input);
+      const res = [];
+      const visited = new WeakSet();
+      function collect(obj, path) {
+        if (obj === null || typeof obj !== 'object') return;
+        if (visited.has(obj)) return;
+        visited.add(obj);
+        if (Array.isArray(obj)) {
+          obj.forEach((item, i) => collect(item, path.concat(i)));
+        } else {
+          Object.keys(obj).forEach(k => {
+            if (k === node.key) {
+              res.push({ value: obj[k], path: path.concat(k) });
+            }
+            collect(obj[k], path.concat(k));
+          });
+        }
+      }
+      for (const m of prevRes) collect(m.value, m.path);
+      return res;
+    }
+    case 'recursive_wildcard': {
+      const prevRes = evalNode(node.prev, input);
+      const res = [];
+      const visited = new WeakSet();
+      function collect(obj, path) {
+        if (obj === null || typeof obj !== 'object') return;
+        if (visited.has(obj)) return;
+        visited.add(obj);
+        if (Array.isArray(obj)) {
+          obj.forEach((item, i) => {
+            res.push({ value: item, path: path.concat(i) });
+            collect(item, path.concat(i));
+          });
+        } else {
+          Object.keys(obj).forEach(k => {
+            res.push({ value: obj[k], path: path.concat(k) });
+            collect(obj[k], path.concat(k));
+          });
+        }
+      }
+      for (const m of prevRes) collect(m.value, m.path);
+      return res;
+    }
+    case 'filter': {
+      const prevRes = evalNode(node.prev, input);
+      const rootValue = input[0] ? input[0].value : undefined;
+      const res = [];
+      for (const m of prevRes) {
+        const v = m.value;
+        if (Array.isArray(v)) {
+          v.forEach((item, i) => {
+            if (evalFilter(node.expr, item, v, rootValue)) {
+              res.push({ value: item, path: m.path.concat(i) });
+            }
+          });
+        } else if (v !== null && typeof v === 'object') {
+          Object.keys(v).forEach(k => {
+            if (evalFilter(node.expr, v[k], v, rootValue)) {
+              res.push({ value: v[k], path: m.path.concat(k) });
+            }
+          });
+        }
+      }
+      return res;
+    }
+    default:
+      throw new JsonPathError('未知节点类型：' + node.type, 0);
+  }
+}
+
+function applySelector(sel, matches) {
+  switch (sel.type) {
+    case 'child': {
+      const res = [];
+      for (const m of matches) {
+        const v = m.value;
+        if (v !== null && typeof v === 'object' && sel.key in v) {
+          res.push({ value: v[sel.key], path: m.path.concat(sel.key) });
+        }
+      }
+      return res;
+    }
+    case 'index': {
+      const res = [];
+      for (const m of matches) {
+        const v = m.value;
+        if (Array.isArray(v)) {
+          let idx = sel.index;
+          if (idx < 0) idx = v.length + idx;
+          if (idx >= 0 && idx < v.length) {
+            res.push({ value: v[idx], path: m.path.concat(idx) });
+          }
+        }
+      }
+      return res;
+    }
+    case 'wildcard': {
+      const res = [];
+      for (const m of matches) {
+        const v = m.value;
+        if (Array.isArray(v)) {
+          v.forEach((item, i) => res.push({ value: item, path: m.path.concat(i) }));
+        } else if (v !== null && typeof v === 'object') {
+          Object.keys(v).forEach(k => res.push({ value: v[k], path: m.path.concat(k) }));
+        }
+      }
+      return res;
+    }
+    case 'slice': {
+      const res = [];
+      for (const m of matches) {
+        const v = m.value;
+        if (Array.isArray(v)) {
+          const indices = getSliceIndices(v, sel.start, sel.end, sel.step);
+          for (const idx of indices) {
+            res.push({ value: v[idx], path: m.path.concat(idx) });
+          }
+        }
+      }
+      return res;
+    }
+    default:
+      throw new JsonPathError('未知选择器：' + sel.type, 0);
+  }
+}
+
+function getSliceIndices(arr, start, end, step) {
+  const len = arr.length;
+  step = step == null ? 1 : step;
+  if (step === 0) step = 1;
+  let s = start == null ? (step > 0 ? 0 : len - 1) : (start < 0 ? start + len : start);
+  let e = end == null ? (step > 0 ? len : -1) : (end < 0 ? end + len : end);
+  const res = [];
+  if (step > 0) {
+    for (let i = s; i < e; i += step) res.push(i);
+  } else {
+    for (let i = s; i > e; i += step) res.push(i);
+  }
+  return res;
+}
+
+function evalFilter(expr, currentItem, currentCollection, rootValue) {
+  switch (expr.type) {
+    case 'or':
+      return evalFilter(expr.left, currentItem, currentCollection, rootValue) ||
+             evalFilter(expr.right, currentItem, currentCollection, rootValue);
+    case 'and':
+      return evalFilter(expr.left, currentItem, currentCollection, rootValue) &&
+             evalFilter(expr.right, currentItem, currentCollection, rootValue);
+    case 'compare': {
+      const left = evalFilterValue(expr.left, currentItem, currentCollection, rootValue);
+      const right = evalFilterValue(expr.right, currentItem, currentCollection, rootValue);
+      return compareValues(left, right, expr.op);
+    }
+    case 'exists': {
+      const val = evalFilterPath(expr.path, currentItem, currentCollection, rootValue);
+      return val !== undefined;
+    }
+    default:
+      return false;
+  }
+}
+
+function evalFilterValue(operand, currentItem, currentCollection, rootValue) {
+  if (operand.type === 'literal') return operand.value;
+  if (operand.type === 'current') return currentItem;
+  if (operand.type === 'root') return rootValue;
+  return evalFilterPath(operand, currentItem, currentCollection, rootValue);
+}
+
+function evalFilterPath(node, currentItem, currentCollection, rootValue) {
+  switch (node.type) {
+    case 'current': return currentItem;
+    case 'root': return rootValue;
+    case 'child': {
+      const parent = evalFilterPath(node.prev, currentItem, currentCollection, rootValue);
+      if (parent !== null && typeof parent === 'object' && node.key in parent) return parent[node.key];
+      return undefined;
+    }
+    case 'index': {
+      const parent = evalFilterPath(node.prev, currentItem, currentCollection, rootValue);
+      if (Array.isArray(parent)) {
+        let idx = node.index;
+        if (idx < 0) idx = parent.length + idx;
+        return parent[idx];
+      }
+      return undefined;
+    }
+    default:
+      return undefined;
+  }
+}
+
+function compareValues(a, b, op) {
+  switch (op) {
+    case '==': return a == b;
+    case '!=': return a != b;
+    case '>': return a > b;
+    case '>=': return a >= b;
+    case '<': return a < b;
+    case '<=': return a <= b;
+    default: return false;
+  }
+}
+
+/** 对外入口：表达式字符串 -> 匹配项数组，失败抛出 JsonPathError */
+function queryJsonPath(expr, data) {
+  if (!expr || !expr.trim()) return [];
+  const ast = parseJsonPath(expr.trim());
+  return evaluateJsonPath(ast, data);
+}
+
+/* =========================================================
+   第二部分：通用工具与树形渲染（继承 json-viewer 风格）
+   ========================================================= */
+
+function escapeHtml(s) {
+  return String(s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function getType(v) {
+  if (v === null) return 'null';
+  if (Array.isArray(v)) return 'array';
+  return typeof v;
+}
+function truncateStr(s, n) { return s.length <= n ? s : s.slice(0, n) + '…'; }
+
+let toastTimer;
+function showToast(msg, ok = true) {
+  const t = $('#toast');
+  t.innerHTML = (ok
+    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>'
+    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>'
+  ) + '<span>' + escapeHtml(msg) + '</span>';
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 1600);
+}
+
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch {}
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch {}
+  document.body.removeChild(ta);
+  return ok;
+}
+async function copyAndToast(text, msg) {
+  if (await copyText(text)) showToast(msg);
+  else showToast('复制失败', false);
+}
+
+/** 路径数组 -> 绝对路径字符串 */
+function pathToStr(path) {
+  if (!path.length) return '$';
+  let s = '$';
+  for (const p of path) {
+    if (typeof p === 'number') s += '[' + p + ']';
+    else if (/^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(p)) s += '.' + p;
+    else s += '["' + p + '"]';
+  }
+  return s;
+}
+
+const COPY_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+const CHEVRON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>';
+
+function buildCopyBtn(label, getter) {
+  const btn = document.createElement('button');
+  btn.className = 'copy-btn';
+  btn.innerHTML = COPY_ICON + '<span>' + label + '</span>';
+  btn.title = '复制' + label;
+  btn.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    const text = getter();
+    if (await copyText(text)) {
+      btn.classList.add('copied');
+      const span = btn.querySelector('span');
+      const old = span.textContent;
+      span.textContent = '已复制';
+      showToast('已复制：' + label);
+      setTimeout(() => { btn.classList.remove('copied'); span.textContent = old; }, 1200);
+    } else {
+      showToast('复制失败', false);
+    }
+  });
+  return btn;
+}
+
+function renderNode(value, key, path, isItem, isLast) {
+  const node = document.createElement('div');
+  node.className = 'node';
+
+  const row = document.createElement('div');
+  row.className = 'row';
+  node.appendChild(row);
+
+  const type = getType(value);
+  const isContainer = type === 'object' || type === 'array';
+  const isEmpty = isContainer && (type === 'array' ? value.length === 0 : Object.keys(value).length === 0);
+
+  const toggle = document.createElement('span');
+  toggle.className = 'toggle' + (isEmpty || !isContainer ? ' empty' : '');
+  toggle.innerHTML = CHEVRON;
+  row.appendChild(toggle);
+
+  if (key !== undefined) {
+    const keyEl = document.createElement('span');
+    keyEl.className = isItem ? 'index' : 'key';
+    keyEl.textContent = isItem ? String(key) : ('"' + key + '"');
+    keyEl.title = '点击复制' + (isItem ? '索引' : '键名');
+    keyEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      copyAndToast(isItem ? String(key) : key, '已复制' + (isItem ? '索引' : '键名'));
+    });
+    row.appendChild(keyEl);
+
+    const colon = document.createElement('span');
+    colon.className = 'colon';
+    colon.textContent = ':';
+    row.appendChild(colon);
+  }
+
+  if (isContainer) {
+    renderContainerRow(row, node, value, type, path, isEmpty);
+  } else {
+    renderLeaf(row, value, type, path);
+  }
+
+  if (!isLast) {
+    const comma = document.createElement('span');
+    comma.className = 'punct';
+    comma.textContent = ',';
+    row.appendChild(comma);
+  }
+
+  if (isContainer && !isEmpty) {
+    row.classList.add('has-toggle');
+    row.addEventListener('click', (e) => {
+      if (e.target.closest('.copy-btn') || e.target.closest('.key') || e.target.closest('.index')) return;
+      node.classList.toggle('open');
+    });
+  }
+
+  return node;
+}
+
+function renderContainerRow(row, node, value, type, path, isEmpty) {
+  const openB = document.createElement('span');
+  openB.className = 'punct';
+  openB.textContent = type === 'array' ? '[' : '{';
+  row.appendChild(openB);
+
+  if (isEmpty) {
+    const closeB = document.createElement('span');
+    closeB.className = 'punct';
+    closeB.textContent = type === 'array' ? ']' : '}';
+    row.appendChild(closeB);
+    return;
+  }
+
+  const preview = document.createElement('span');
+  preview.className = 'preview';
+  preview.textContent = makePreview(value, type);
+  row.appendChild(preview);
+
+  const closeInline = document.createElement('span');
+  closeInline.className = 'punct close-inline';
+  closeInline.textContent = type === 'array' ? ']' : '}';
+  row.appendChild(closeInline);
+
+  const count = type === 'array' ? value.length : Object.keys(value).length;
+  const badge = document.createElement('span');
+  badge.className = 'count-badge';
+  badge.textContent = type === 'array' ? (count + ' 项') : (count + ' 键');
+  row.appendChild(badge);
+
+  row.appendChild(buildCopyBtn('路径', () => pathToStr(path)));
+  row.appendChild(buildCopyBtn(type === 'array' ? '数组' : '对象', () => JSON.stringify(value, null, 2)));
+
+  const children = document.createElement('div');
+  children.className = 'children';
+  const items = type === 'array'
+    ? value.map((v, i) => [i, v, true])
+    : Object.entries(value).map(([k, v], i, arr) => [k, v, i === arr.length - 1]);
+  items.forEach(([k, v, last]) => {
+    const childPath = path.concat(type === 'array' ? k : k);
+    children.appendChild(renderNode(v, k, childPath, type === 'array', last));
+  });
+
+  const closeRow = document.createElement('div');
+  closeRow.className = 'close-row';
+  const closeSym = document.createElement('span');
+  closeSym.className = 'punct';
+  closeSym.textContent = type === 'array' ? ']' : '}';
+  closeRow.appendChild(closeSym);
+  children.appendChild(closeRow);
+
+  node.appendChild(children);
+}
+
+function renderLeaf(row, value, type, path) {
+  const valEl = document.createElement('span');
+  valEl.className = 'val ' + type;
+  let display;
+  if (type === 'string') display = '"' + truncateStr(value, 200) + '"';
+  else if (type === 'null') display = 'null';
+  else display = String(value);
+  valEl.textContent = display;
+  if (type === 'string' && value.length > 200) {
+    valEl.title = '完整值长度 ' + value.length + ' 字符（点击复制完整内容）';
+  }
+  valEl.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const raw = type === 'string' ? value : JSON.stringify(value);
+    copyAndToast(raw, '已复制：' + (type === 'string' ? '字符串值' : type));
+  });
+  row.appendChild(valEl);
+
+  row.appendChild(buildCopyBtn('值', () => type === 'string' ? value : JSON.stringify(value)));
+  row.appendChild(buildCopyBtn('路径', () => pathToStr(path)));
+}
+
+function makePreview(value, type) {
+  if (type === 'array') {
+    const parts = value.slice(0, 3).map(previewScalar);
+    const more = value.length > 3 ? ', …' : '';
+    return parts.join(', ') + more;
+  }
+  const entries = Object.entries(value).slice(0, 3)
+    .map(([k, v]) => '"' + k + '": ' + previewScalar(v));
+  const more = Object.keys(value).length > 3 ? ', …' : '';
+  return entries.join(', ') + more;
+}
+function previewScalar(v) {
+  const t = getType(v);
+  if (t === 'string') return '"' + truncateStr(v, 30) + '"';
+  if (t === 'null') return 'null';
+  if (t === 'array') return '[…]';
+  if (t === 'object') return '{…}';
+  return String(v);
+}
+
+/* =========================================================
+   第三部分：UI 交互与实时求值
+   ========================================================= */
+
+const exprInput = $('#exprInput');
+const jsonInput = $('#jsonInput');
+const resultBody = $('#resultBody');
+const matchBadge = $('#matchBadge');
+const copyAllResultsBtn = $('#copyAllResultsBtn');
+const jsonStatus = $('#jsonStatus');
+
+function formatErrorPosition(err, text) {
+  let msg = err.message || String(err);
+  if (err instanceof SyntaxError) {
+    const posMatch = msg.match(/position\s+(\d+)/i);
+    if (posMatch) {
+      const p = parseInt(posMatch[1], 10);
+      const before = text.slice(0, p);
+      const line = before.split('\n').length;
+      const col = p - before.lastIndexOf('\n');
+      msg += '\n位置：第 ' + line + ' 行，第 ' + col + ' 列（字符偏移 ' + p + '）';
+    }
+  } else if (err instanceof JsonPathError && typeof err.pos === 'number') {
+    msg = '第 ' + (err.pos + 1) + ' 个字符：' + msg;
+  }
+  return msg;
+}
+
+function evaluate() {
+  const text = jsonInput.value.trim();
+  const exprRaw = exprInput.value.trim();
+
+  if (!text) {
+    resultBody.innerHTML =
+      '<div class="empty-state">' +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>' +
+        '<h3>等待输入</h3>' +
+        '<p>在左侧粘贴 JSON 数据，然后在上方输入 JSONPath 表达式，即可实时查看匹配结果。</p>' +
+      '</div>';
+    matchBadge.textContent = '0 项匹配';
+    matchBadge.classList.add('zero');
+    copyAllResultsBtn.disabled = true;
+    jsonStatus.textContent = '等待输入…';
+    state.data = null;
+    state.matches = [];
+    return;
+  }
+
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch (err) {
+    state.data = null;
+    state.matches = [];
+    showJsonError(err, text);
+    return;
+  }
+
+  state.data = data;
+  jsonStatus.textContent = 'JSON 有效';
+
+  if (!exprRaw) {
+    resultBody.innerHTML =
+      '<div class="empty-state">' +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>' +
+        '<h3>请输入 JSONPath</h3>' +
+        '<p>在上方输入框写入表达式，例如 store.book[*].author，匹配结果将实时显示在这里。</p>' +
+      '</div>';
+    matchBadge.textContent = '0 项匹配';
+    matchBadge.classList.add('zero');
+    copyAllResultsBtn.disabled = true;
+    return;
+  }
+
+  let matches;
+  try {
+    matches = queryJsonPath(exprRaw, data);
+  } catch (err) {
+    showJsonPathError(err);
+    return;
+  }
+
+  state.matches = matches;
+  renderMatches(matches);
+}
+
+function showJsonError(err, text) {
+  const msg = formatErrorPosition(err, text);
+  jsonStatus.textContent = 'JSON 解析失败';
+  matchBadge.textContent = '0 项匹配';
+  matchBadge.classList.add('zero');
+  copyAllResultsBtn.disabled = true;
+  resultBody.innerHTML =
+    '<div class="error-box">' +
+      '<h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg> JSON 解析失败</h3>' +
+      '<div class="msg">' + escapeHtml(msg) + '</div>' +
+      '<textarea spellcheck="false" id="errText"></textarea>' +
+      '<div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap">' +
+        '<button class="btn primary" id="errRetryBtn">重试</button>' +
+      '</div>' +
+    '</div>';
+  $('#errText').value = text;
+  $('#errRetryBtn').addEventListener('click', () => {
+    jsonInput.value = $('#errText').value;
+    evaluate();
+  });
+}
+
+function showJsonPathError(err) {
+  const msg = formatErrorPosition(err, '');
+  jsonStatus.textContent = '表达式错误';
+  matchBadge.textContent = '0 项匹配';
+  matchBadge.classList.add('zero');
+  copyAllResultsBtn.disabled = true;
+  resultBody.innerHTML =
+    '<div class="error-box">' +
+      '<h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg> JSONPath 语法错误</h3>' +
+      '<div class="msg">' + escapeHtml(msg) + '</div>' +
+    '</div>';
+}
+
+function renderMatches(matches) {
+  matchBadge.textContent = matches.length + ' 项匹配';
+  matchBadge.classList.toggle('zero', matches.length === 0);
+  copyAllResultsBtn.disabled = matches.length === 0;
+
+  if (matches.length === 0) {
+    resultBody.innerHTML =
+      '<div class="empty-state">' +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="9" y1="12" x2="15" y2="12"/></svg>' +
+        '<h3>无匹配项</h3>' +
+        '<p>当前表达式未匹配到任何数据，请检查路径或切换表达式。</p>' +
+      '</div>';
+    return;
+  }
+
+  resultBody.innerHTML = '';
+  matches.forEach((m, idx) => {
+    const card = document.createElement('div');
+    card.className = 'result-card';
+
+    const pathBar = document.createElement('div');
+    pathBar.className = 'result-path';
+    pathBar.innerHTML = '<span>#' + (idx + 1) + '</span><span>路径</span>';
+    const code = document.createElement('code');
+    code.textContent = pathToStr(m.path);
+    code.title = '点击复制路径';
+    code.addEventListener('click', () => copyAndToast(pathToStr(m.path), '已复制路径'));
+    pathBar.appendChild(code);
+    pathBar.appendChild(buildCopyBtn('路径', () => pathToStr(m.path)));
+    card.appendChild(pathBar);
+
+    const tree = document.createElement('div');
+    tree.className = 'result-tree';
+    tree.appendChild(renderNode(m.value, undefined, m.path, false, true));
+    card.appendChild(tree);
+
+    resultBody.appendChild(card);
+  });
+}
+
+/* 实时求值防抖 */
+let timer;
+function scheduleEvaluate() {
+  clearTimeout(timer);
+  timer = setTimeout(evaluate, 200);
+}
+
+/* $ 前缀自动补：若用户输入不以 $ 开头，自动补回 */
+function ensureDollarPrefix() {
+  let v = exprInput.value;
+  if (v && !v.startsWith('$')) {
+    const start = exprInput.selectionStart;
+    const end = exprInput.selectionEnd;
+    exprInput.value = '$' + v;
+    exprInput.setSelectionRange(start + 1, end + 1);
+  }
+}
+
+exprInput.addEventListener('input', () => {
+  ensureDollarPrefix();
+  scheduleEvaluate();
+});
+exprInput.addEventListener('keydown', (e) => {
+  // 禁止删除开头的 $
+  if (e.key === 'Backspace' && exprInput.selectionStart <= 1 && exprInput.selectionEnd <= 1) {
+    e.preventDefault();
+  }
+});
+jsonInput.addEventListener('input', scheduleEvaluate);
+
+/* 工具栏 */
+$('#copyExprBtn').addEventListener('click', () => {
+  const expr = exprInput.value || '$';
+  copyAndToast(expr, '已复制表达式');
+});
+
+$('#clearBtn').addEventListener('click', () => {
+  exprInput.value = '$';
+  jsonInput.value = '';
+  evaluate();
+  showToast('已清空');
+});
+
+$('#sampleBtn').addEventListener('click', () => {
+  const sample = {
+    "store": {
+      "book": [
+        { "category": "reference", "author": "Nigel Rees", "title": "Sayings of the Century", "price": 8.95 },
+        { "category": "fiction", "author": "Evelyn Waugh", "title": "Sword of Honour", "price": 12.99 },
+        { "category": "fiction", "author": "Herman Melville", "title": "Moby Dick", "isbn": "0-553-21311-3", "price": 8.99 },
+        { "category": "fiction", "author": "J. R. R. Tolkien", "title": "The Lord of the Rings", "isbn": "0-395-19395-8", "price": 22.99 }
+      ],
+      "bicycle": { "color": "red", "price": 19.95 }
+    }
+  };
+  jsonInput.value = JSON.stringify(sample, null, 2);
+  exprInput.value = '$.store.book[*].author';
+  ensureDollarPrefix();
+  evaluate();
+  showToast('已填入示例');
+});
+
+$('#copyAllResultsBtn').addEventListener('click', async () => {
+  if (!state.matches.length) return;
+  const arr = state.matches.map(m => m.value);
+  const text = JSON.stringify(arr, null, 2);
+  await copyAndToast(text, '已复制全部结果（' + state.matches.length + ' 项）');
+});
+
+/* 速查卡 */
+const cheatSheet = $('#cheatSheet');
+const cheatHead = $('#cheatHead');
+cheatHead.addEventListener('click', () => cheatSheet.classList.toggle('open'));
+document.querySelectorAll('.cheat-item').forEach(item => {
+  item.addEventListener('click', () => {
+    exprInput.value = item.dataset.expr;
+    ensureDollarPrefix();
+    scheduleEvaluate();
+    showToast('已填入：' + item.dataset.expr);
+  });
+});
+
+/* 主题切换 */
+const themeBtn = $('#themeBtn');
+const SUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>';
+const MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+function setTheme(dark) {
+  document.documentElement.classList.toggle('dark', dark);
+  themeBtn.innerHTML = dark ? SUN : MOON;
+  themeBtn.title = dark ? '切换到浅色' : '切换到深色';
+  try { localStorage.setItem('jp-theme', dark ? 'dark' : 'light'); } catch {}
+}
+themeBtn.addEventListener('click', () => setTheme(!document.documentElement.classList.contains('dark')));
+try {
+  const saved = localStorage.getItem('jp-theme');
+  const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  setTheme(saved ? saved === 'dark' : prefersDark);
+} catch { setTheme(false); }
+
+/* 初始化 */
+exprInput.value = '$';
+</script>
+</body>
+</html>
